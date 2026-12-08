@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from franklinwh import ExportMode, Mode
+from franklinwh import ExportMode
 from homeassistant.components.number import (
     NumberDeviceClass,
     NumberEntity,
@@ -15,22 +15,14 @@ from homeassistant.const import PERCENTAGE, UnitOfPower
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from . import modes
 from .const import (
     DOMAIN,
-    MODE_EMERGENCY_BACKUP,
-    MODE_SELF_CONSUMPTION,
-    MODE_TIME_OF_USE,
 )
 from .coordinator import FranklinDataUpdateCoordinator
 from .entity import FranklinBaseEntity
 
 _LOGGER = logging.getLogger(__name__)
-
-_MODE_FACTORY = {
-    MODE_TIME_OF_USE: Mode.time_of_use,
-    MODE_SELF_CONSUMPTION: Mode.self_consumption,
-    MODE_EMERGENCY_BACKUP: Mode.emergency_backup,
-}
 
 
 async def async_setup_entry(
@@ -74,11 +66,7 @@ class BatteryReserveNumber(FranklinBaseEntity, NumberEntity):
             _LOGGER.warning("Cannot set reserve — current mode unknown")
             return
         mode_name = self.coordinator.data.mode[0]
-        factory = _MODE_FACTORY.get(mode_name)
-        if factory is None:
-            _LOGGER.warning("Unknown mode '%s' — cannot update reserve", mode_name)
-            return
-        await self.coordinator.client.set_mode(factory(int(value)))
+        await modes.set_mode(self.coordinator.client, mode_name, int(value))
         await self.coordinator.async_request_refresh()
 
 

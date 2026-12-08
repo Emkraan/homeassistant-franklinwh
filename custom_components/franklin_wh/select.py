@@ -4,29 +4,22 @@ from __future__ import annotations
 
 import logging
 
-from franklinwh import ExportMode, Mode
+from franklinwh import ExportMode
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from . import modes
 from .const import (
     ALL_MODES,
     DOMAIN,
-    MODE_EMERGENCY_BACKUP,
-    MODE_SELF_CONSUMPTION,
-    MODE_TIME_OF_USE,
 )
 from .coordinator import FranklinDataUpdateCoordinator
 from .entity import FranklinBaseEntity
 
 _LOGGER = logging.getLogger(__name__)
-
-_MODE_FACTORY = {
-    MODE_TIME_OF_USE: Mode.time_of_use,
-    MODE_SELF_CONSUMPTION: Mode.self_consumption,
-    MODE_EMERGENCY_BACKUP: Mode.emergency_backup,
-}
 
 EXPORT_MODE_OPTIONS = [m.name.lower() for m in ExportMode]
 
@@ -63,15 +56,13 @@ class OperatingModeSelect(FranklinBaseEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         """Switch operating mode, keeping current SoC reserve."""
-        factory = _MODE_FACTORY[option]
-        current_soc = (
-            self.coordinator.data.mode[1]
-            if self.coordinator.data and self.coordinator.data.mode
-            else None
-        )
-        await self.coordinator.client.set_mode(
-            factory(current_soc) if current_soc is not None else factory()
-        )
+        current = self.coordinator.data.mode if self.coordinator.data else None
+        if current is None or current[1] is None:
+            raise HomeAssistantError(
+                "Cannot change the operating mode: the gateway's current mode and "
+                "reserve could not be read, so a safe reserve is unknown"
+            )
+        await modes.set_mode(self.coordinator.client, option, current[1])
         await self.coordinator.async_request_refresh()
 
 

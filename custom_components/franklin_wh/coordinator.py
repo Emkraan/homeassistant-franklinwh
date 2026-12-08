@@ -44,6 +44,8 @@ from homeassistant.helpers.update_coordinator import (
     UpdateFailed,
 )
 
+from . import modes
+
 _LOGGER = logging.getLogger(__name__)
 
 # Track whether the global httpx factory has been wired to HA's client.
@@ -143,6 +145,7 @@ class FranklinDataUpdateCoordinator(DataUpdateCoordinator[FranklinData]):
         self.tolerate_stale_data = tolerate_stale_data
         self._last_good: FranklinData | None = None
         self._accessories_cache: list[dict[str, Any]] | None = None
+        self._warned: set[str] = set()
 
     async def _fetch_accessories(self) -> list[dict[str, Any]]:
         """Cache accessory list — it rarely changes and a 404 here is non-fatal."""
@@ -155,13 +158,25 @@ class FranklinDataUpdateCoordinator(DataUpdateCoordinator[FranklinData]):
             self._accessories_cache = []
         return self._accessories_cache
 
-    async def _safe(self, coro):
-        """Best-effort fetch — returns None on any error rather than raising."""
+    async def _safe(self, coro, warn: str | None = None):
+        """Best-effort fetch — returns None on any error rather than raising.
+
+        With ``warn`` set, the first failure of that kind is logged at WARNING
+        (and the recovery at INFO) so a silently empty entity is visible.
+        """
         try:
-            return await coro
+            result = await coro
         except Exception as err:  # noqa: BLE001 — secondary fetch is best-effort
-            _LOGGER.debug("Secondary fetch failed: %s", err)
+            if warn and warn not in self._warned:
+                self._warned.add(warn)
+                _LOGGER.warning("FranklinWH %s unavailable: %r", warn, err)
+            else:
+                _LOGGER.debug("Secondary fetch failed: %r", err)
             return None
+        if warn and warn in self._warned:
+            self._warned.discard(warn)
+            _LOGGER.info("FranklinWH %s available again", warn)
+        return result
 
     async def _async_update_data(self) -> FranklinData:
         """Fetch a single snapshot from the FranklinWH cloud."""
@@ -169,7 +184,7 @@ class FranklinDataUpdateCoordinator(DataUpdateCoordinator[FranklinData]):
             stats, switches, mode, export_settings, accessories = await asyncio.gather(
                 self.client.get_stats(),
                 self._safe(self.client.get_smart_switch_state()),
-                self._safe(self.client.get_mode()),
+                self._safe(modes.get_mode(self.client), warn="operating mode"),
                 self._safe(self.client.get_export_settings()),
                 self._fetch_accessories(),
             )

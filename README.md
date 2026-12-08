@@ -168,7 +168,7 @@ Change operating mode and (optionally) the SoC reserve in one call.
 service: franklin_wh.set_mode
 data:
   mode: time_of_use     # or self_consumption / emergency_backup
-  reserve_soc: 20       # optional, 0-100
+  reserve_soc: 20       # optional, 0-100; defaults to the current reserve
   gateway: "100xxxx"    # optional, only needed if you have multiple gateways
 ```
 
@@ -211,6 +211,7 @@ After the import succeeds, delete the `franklin_wh` blocks from `configuration.y
 | `Account locked` | Too many failed logins | Wait 15 minutes |
 | `Cannot connect` | Cloud outage or DNS | Check `https://energy.franklinwh.com/` from the HA host |
 | `Failed setup, will retry: FranklinWH fetch failed: ...` | Cloud or gateway transiently unavailable at startup | Home Assistant retries automatically; the text after `fetch failed:` is the real cause. Credential problems open a re-authentication prompt instead |
+| Operating mode and battery reserve show `unknown` | The gateway's profile list could not be read or the active profile is not in it | Check the log for `FranklinWH operating mode unavailable`, which lists the profile ids the gateway returned. Since 2026.10.2 the mode is read from the gateway's own profile list |
 | Entities go "unavailable" intermittently | Cloud is flaky | Make sure **Keep last-known data when the cloud fails** is enabled in options |
 | Smart-circuit toggle returns `RuntimeError` | The gateway has the relays merged (`SwMerge=1`) | Toggle both relays together via the service call, or unmerge in the FranklinWH app |
 | No switches appear | Gateway reports no Smart Circuit module | Confirm hardware presence in the FranklinWH app |
