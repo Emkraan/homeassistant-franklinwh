@@ -6,11 +6,12 @@ import logging
 
 import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
-from franklinwh import ExportMode, Mode
+from franklinwh import ExportMode
 from franklinwh.client import InvalidCredentialsException
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
+from . import modes
 from .const import (
     ALL_MODES,
     ATTR_ENABLED,
@@ -20,9 +21,6 @@ from .const import (
     ATTR_MODE,
     ATTR_RESERVE_SOC,
     DOMAIN,
-    MODE_EMERGENCY_BACKUP,
-    MODE_SELF_CONSUMPTION,
-    MODE_TIME_OF_USE,
     SERVICE_SET_EXPORT_SETTINGS,
     SERVICE_SET_GENERATOR,
     SERVICE_SET_MODE,
@@ -30,12 +28,6 @@ from .const import (
 from .coordinator import FranklinDataUpdateCoordinator
 
 _LOGGER = logging.getLogger(__name__)
-
-_MODE_FACTORY = {
-    MODE_TIME_OF_USE: Mode.time_of_use,
-    MODE_SELF_CONSUMPTION: Mode.self_consumption,
-    MODE_EMERGENCY_BACKUP: Mode.emergency_backup,
-}
 
 _EXPORT_MODE_BY_NAME = {m.name.lower(): m for m in ExportMode}
 
@@ -88,12 +80,19 @@ async def _async_set_mode(call: ServiceCall) -> None:
     mode_name: str = call.data[ATTR_MODE]
     soc = call.data.get(ATTR_RESERVE_SOC)
 
-    factory = _MODE_FACTORY[mode_name]
-    mode = factory(soc) if soc is not None else factory()
+    if soc is None:
+        current = coord.data.mode if coord.data else None
+        if current is None or current[1] is None:
+            raise ServiceValidationError(
+                "reserve_soc is required: the gateway's current reserve could not be read"
+            )
+        soc = current[1]
     try:
-        await coord.client.set_mode(mode)
+        await modes.set_mode(coord.client, mode_name, int(soc))
     except InvalidCredentialsException as err:
         raise HomeAssistantError(f"Invalid credentials: {err}") from err
+    except modes.ModeError as err:
+        raise HomeAssistantError(str(err)) from err
     await coord.async_request_refresh()
 
 

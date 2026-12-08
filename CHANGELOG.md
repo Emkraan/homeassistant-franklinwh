@@ -9,6 +9,7 @@ All notable changes to this integration are documented here. Versions follow the
   not one of the library's three fixed ids. The mode is now read from the gateway's own profile
   list (`getGatewayTouListV2`), and changing the mode or reserve sends that profile's real id,
   index and `stromEn` instead of constants. If the list lacks a needed field nothing is sent.
+- The `franklin_wh.set_mode` service uses the same path and defaults `reserve_soc` to the current reserve.
 - A failed operating-mode read is now logged once at WARNING (with the gateway's profile ids)
   instead of only at debug level.
 
