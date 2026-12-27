@@ -1,5 +1,19 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>Emkraan/.github"],
-  "forkProcessing": "enabled"
+  "extends": [
+    "github>Emkraan/.github"
+  ],
+  "forkProcessing": "enabled",
+  "packageRules": [
+    {
+      "description": "Python cap for the test job: stay on the version Home Assistant runs on. On 3.15 its pinned libraries are compiled on every run. Raise it with python-version in validate.yml when Home Assistant moves.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepNames": [
+        "python"
+      ],
+      "allowedVersions": "<3.15"
+    }
+  ]
 }
